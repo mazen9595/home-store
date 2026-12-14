@@ -128,11 +128,13 @@ const SITE_THEMES = {
   orange:{label:'برتقالي',headerFrom:'#7c2d12',headerVia:'#ea580c',headerTo:'#9a3412',primary:'#f97316',primaryHover:'#ea580c',light:'#fff7ed',text:'#9a3412'},
   lime:{label:'ليموني',headerFrom:'#3f6212',headerVia:'#65a30d',headerTo:'#4d7c0f',primary:'#84cc16',primaryHover:'#65a30d',light:'#f7fee7',text:'#4d7c0f'},
 };
+const PREMIUM_PRICE = 5;
+const PREMIUM_DAYS = 30;
 const COL = { DATA:'storeData', CHAT:'storeChat', ORDERS:'storeOrders', PRESENCE:'presence' };
 const DEFAULT_SOUNDS = { newOrder:'bell', newMessage:'blip', debtRequest:'alert', customerOrderStatus:'chime', broadcast:'success' };
 
 const playPreset = (key, vol=0.15) => {
-  const p = SOUND_PRESETS[key];
+  const p = null; // الأصوات معطلة بالكامل
   if (!p || !p.pattern.length) return;
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -147,7 +149,7 @@ const playPreset = (key, vol=0.15) => {
     });
   } catch(e){}
 };
-const playCustomAudio = (dataUrl) => { try { const a = new Audio(dataUrl); a.volume=0.5; a.play().catch(()=>{}); } catch(e){} };
+const playCustomAudio = () => {}; // معطل
 const playSound = (t) => {
   if (t==='click') playPreset('blip',0.05); else if (t==='cash') playPreset('cash',0.1);
   else if (t==='message') playPreset('blip',0.08); else if (t==='alert') playPreset('alert',0.12);
@@ -158,7 +160,7 @@ const showBrowserNotification = (title, body, options={}) => {
   if (Notification.permission!=='granted') return;
   if (!document.hidden && document.hasFocus()) return;
   try {
-    const n = new Notification(title, { body, icon:options.icon||undefined, badge:options.badge||undefined, tag:options.tag||'umm-'+Date.now(), requireInteraction:!!options.requireInteraction, silent:!!options.silent });
+    const n = new Notification(title, { body, icon:options.icon||undefined, badge:options.badge||undefined, tag:options.tag||'umm-'+Date.now(), requireInteraction:!!options.requireInteraction, silent:true });
     n.onclick = () => { try{ window.focus(); }catch{} n.close(); };
     if (!options.requireInteraction) setTimeout(()=>{try{n.close();}catch{}}, 8000);
   } catch(e){}
@@ -384,7 +386,7 @@ function DebtRequestNotification({ request, debtAmount, onSettle, onDismiss }) {
 }
 
 /* ✅ v2.6.0: لعبة التوصيل - ديناصور ستايل */
-function DeliveryGame({ onClose, currentUser, updateStoreDataDoc, gameScores }) {
+function DeliveryGame({ onClose, currentUser, updateStoreDataDoc, gameScores, userAccounts }) {
   const canvasRef = useRef(null);
   const [status, setStatus] = useState('ready');
   const [score, setScore] = useState(0);
@@ -563,37 +565,170 @@ function DeliveryGame({ onClose, currentUser, updateStoreDataDoc, gameScores }) 
 
   return (
     <div className="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[140] flex items-center justify-center p-3 md:p-4" onClick={onClose}>
-      <div onClick={e => e.stopPropagation()} className="bg-white rounded-3xl p-3 md:p-5 max-w-3xl w-full shadow-2xl space-y-3">
+      <div onClick={e => e.stopPropagation()} className="bg-white rounded-3xl p-4 md:p-6 max-w-3xl w-full shadow-2xl space-y-4">
         <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-          <h3 className="font-black text-base md:text-lg flex items-center gap-2">🚚 توصيل أم محمد</h3>
+          <h3 className="font-black text-base md:text-lg flex items-center gap-2">🚚 لعبة التوصيل وتصنيف اللاعبين</h3>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl md:text-2xl w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-100">✕</button>
         </div>
-        <div className="relative rounded-2xl overflow-hidden border-2 border-amber-300 bg-amber-50">
-          <canvas ref={canvasRef} className="w-full block cursor-pointer" style={{ touchAction: 'none', maxHeight: '60vh' }} onClick={jump} />
-          {status === 'ready' && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/60 text-white text-center p-4">
-              <div className="text-5xl mb-2">🚚</div>
-              <h4 className="font-black text-lg md:text-xl mb-1">لعبة التوصيل</h4>
-              <p className="text-xs md:text-sm mb-3 opacity-90">اضغط على الشاشة / مسافة / ↑ للنط فوق المطبات</p>
-              <button onClick={start} className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black px-6 py-2.5 rounded-xl text-sm shadow-lg">▶️ ابدأ اللعب</button>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="md:col-span-2 space-y-3">
+            <div className="relative rounded-2xl overflow-hidden border-2 border-amber-300 bg-amber-50">
+              <canvas ref={canvasRef} className="w-full block cursor-pointer" style={{ touchAction: 'none', maxHeight: '50vh' }} onClick={jump} />
+              {status === 'ready' && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/60 text-white text-center p-4">
+                  <div className="text-5xl mb-2">🚚</div>
+                  <h4 className="font-black text-lg md:text-xl mb-1">لعبة التوصيل</h4>
+                  <p className="text-xs md:text-sm mb-3 opacity-90">اضغط على الشاشة / مسافة / ↑ للنط فوق المطبات</p>
+                  <button onClick={start} className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black px-6 py-2.5 rounded-xl text-sm shadow-lg">▶️ ابدأ اللعب</button>
+                </div>
+              )}
+              {status === 'over' && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/80 text-white text-center p-4">
+                  <div className="text-5xl mb-1">💥</div>
+                  <h4 className="font-black text-lg md:text-xl">انتهت الجولة!</h4>
+                  <p className="text-sm mt-2">النقاط: <b className="text-amber-400 text-lg">{score}</b></p>
+                  <p className="text-xs mt-1">أفضل نتيجة لك: <b className="text-amber-300">{highScore}</b></p>
+                  {newRecord && <p className="text-xs md:text-sm text-emerald-400 font-black mt-1.5">🎉 رقم قياسي جديد!</p>}
+                  <button onClick={start} className="mt-4 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black px-6 py-2.5 rounded-xl text-sm shadow-lg">🔄 العب مجدداً</button>
+                </div>
+              )}
             </div>
-          )}
-          {status === 'over' && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/80 text-white text-center p-4">
-              <div className="text-5xl mb-1">💥</div>
-              <h4 className="font-black text-lg md:text-xl">انتهت الجولة!</h4>
-              <p className="text-sm mt-2">النقاط: <b className="text-amber-400 text-lg">{score}</b></p>
-              <p className="text-xs mt-1">أفضل نتيجة لك: <b className="text-amber-300">{highScore}</b></p>
-              {newRecord && <p className="text-xs md:text-sm text-emerald-400 font-black mt-1.5">🎉 رقم قياسي جديد!</p>}
-              <button onClick={start} className="mt-4 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black px-6 py-2.5 rounded-xl text-sm shadow-lg">🔄 العب مجدداً</button>
+            <div className="flex items-center justify-between gap-2 text-xs md:text-sm flex-wrap">
+              <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 font-black text-amber-800">🏆 أفضل نتيجة لك: {highScore}</div>
+              {currentUser && <div className="bg-slate-100 text-slate-700 rounded-xl px-3 py-1.5 font-bold">👤 {currentUser}</div>}
             </div>
-          )}
-        </div>
-        <div className="flex items-center justify-between gap-2 text-xs md:text-sm flex-wrap">
-          <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 font-black text-amber-800">🏆 أفضل نتيجة: {highScore}</div>
-          {currentUser && <div className="bg-slate-100 text-slate-700 rounded-xl px-3 py-1.5 font-bold">👤 {currentUser}</div>}
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 md:p-4 flex flex-col max-h-[350px]">
+            <h4 className="font-black text-slate-900 text-sm md:text-base mb-3 flex items-center gap-1.5">
+              <span>🏅</span><span>لوحة الشرف وتصنيف الحسابات</span>
+            </h4>
+            <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+              {Object.keys(gameScores).length === 0 ? (
+                <p className="text-xs text-slate-400 text-center py-8">لا نتائج مسجلة حتى الآن</p>
+              ) : (
+                Object.entries(gameScores).sort((a,b) => b[1] - a[1]).map(([name, sc], i) => {
+                  const rankClass = i === 0 ? 'bg-amber-100 border-amber-400 text-amber-900' : i === 1 ? 'bg-slate-200 border-slate-300 text-slate-800' : i === 2 ? 'bg-orange-100 border-orange-300 text-orange-900' : 'bg-white border-slate-200 text-slate-700';
+                  const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i+1}`;
+                  const isMe = name === currentUser;
+                  return (
+                    <div key={name} className={`p-2.5 rounded-xl border-2 flex items-center justify-between text-xs font-black ${rankClass} ${isMe ? 'ring-2 ring-emerald-500' : ''}`}>
+                      <div className="flex items-center gap-2 truncate min-w-0">
+                        <span className="text-sm shrink-0">{medal}</span>
+                        <span className="truncate">{userAccounts[name]?.displayName || name} {isMe ? '(أنت)' : ''}</span>
+                      </div>
+                      <span className="shrink-0 text-amber-600">🏆 {sc}</span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+            <p className="text-[10px] text-slate-400 mt-2 text-center">يتحدث التصنيف تلقائياً كلما تقدم اللاعب في النتيجة!</p>
+          </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function PremiumAdminPanel({ premiumMembers, premiumRequests, premiumOffers, premiumPrice, onRequestStatus, onApprove, onExtend, onCancel, onSaveOffers, onSavePrice }) {
+  const [offer, setOffer] = useState({ title:'', percent:10, desc:'' });
+  const [priceInput, setPriceInput] = useState(String(premiumPrice));
+  const pending = premiumRequests.filter(r => r.status === 'pending');
+  const members = Object.entries(premiumMembers).filter(([, m]) => m.expiresAt > Date.now());
+  const daysLeft = (ts) => Math.max(0, Math.ceil((ts - Date.now()) / 86400000));
+  const addOffer = () => {
+    if (!offer.title.trim()) return;
+    onSaveOffers([...premiumOffers, { id:'po_'+Date.now(), title:offer.title.trim(), desc:offer.desc.trim(), percent:Math.max(0, Math.min(100, Number(offer.percent)||0)) }]);
+    setOffer({ title:'', percent:10, desc:'' });
+  };
+  return (
+    <div className="space-y-4">
+      <div className="space-y-2">
+        <div className="font-black text-xs md:text-sm">📨 طلبات الاشتراك ({pending.length})</div>
+        {pending.length === 0 ? <p className="text-xs text-slate-400">لا توجد طلبات</p> : pending.map(r => (
+          <div key={r.id} className="bg-slate-50 p-2.5 rounded-xl border flex items-center justify-between gap-2 flex-wrap">
+            <div className="text-xs font-bold">{r.name} · {r.amount} ر.س · {r.timeString}</div>
+            <div className="flex gap-1.5">
+              <button onClick={()=>onApprove(r)} className="bg-emerald-600 text-white font-black px-2.5 py-1.5 rounded-lg text-[11px]">✅ تفعيل 30 يوم</button>
+              <button onClick={()=>onRequestStatus(r.id,'rejected')} className="bg-red-100 text-red-700 font-black px-2.5 py-1.5 rounded-lg text-[11px]">❌ رفض</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="space-y-2">
+        <div className="font-black text-xs md:text-sm">👑 المشتركون ({members.length})</div>
+        {members.length === 0 ? <p className="text-xs text-slate-400">لا يوجد مشتركون</p> : members.map(([name, m]) => (
+          <div key={name} className="bg-slate-50 p-2.5 rounded-xl border flex items-center justify-between gap-2 flex-wrap">
+            <div className="text-xs font-bold">{name} · متبقي {daysLeft(m.expiresAt)} يوم</div>
+            <div className="flex gap-1.5">
+              <button onClick={()=>onExtend(name)} className="bg-blue-100 text-blue-800 font-black px-2.5 py-1.5 rounded-lg text-[11px]">➕ تمديد 30 يوم</button>
+              <button onClick={()=>onCancel(name)} className="bg-red-100 text-red-700 font-black px-2.5 py-1.5 rounded-lg text-[11px]">🗑️ إلغاء</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="space-y-2">
+        <div className="font-black text-xs md:text-sm">🎁 العروض الحصرية للمشتركين</div>
+        <input type="text" value={offer.title} onChange={e=>setOffer({ ...offer, title:e.target.value })} placeholder="عنوان العرض" className="w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs font-bold" />
+        <div className="grid grid-cols-3 gap-2">
+          <input type="number" min="0" max="100" value={offer.percent} onChange={e=>setOffer({ ...offer, percent:e.target.value })} placeholder="خصم %" className="bg-slate-50 border rounded-xl px-3 py-2 text-xs font-bold" />
+          <input type="text" value={offer.desc} onChange={e=>setOffer({ ...offer, desc:e.target.value })} placeholder="وصف (اختياري)" className="bg-slate-50 border rounded-xl px-3 py-2 text-xs font-bold col-span-2" />
+        </div>
+        <button onClick={addOffer} className="w-full bg-emerald-600 text-white font-extrabold py-2 rounded-xl text-xs">➕ إضافة عرض</button>
+        {premiumOffers.map(o => (
+          <div key={o.id} className="bg-amber-50 p-2 rounded-xl border border-amber-200 flex items-center justify-between gap-2">
+            <div className="text-xs font-bold">{o.title} · خصم {o.percent}%{o.desc ? ` · ${o.desc}` : ''}</div>
+            <button onClick={()=>onSaveOffers(premiumOffers.filter(x => x.id !== o.id))} className="text-red-600 font-bold text-xs">🗑️</button>
+          </div>
+        ))}
+      </div>
+      <div className="space-y-2">
+        <div className="font-black text-xs md:text-sm">💰 سعر الاشتراك الشهري</div>
+        <div className="flex gap-2">
+          <input type="number" min="0" step="0.5" value={priceInput} onChange={e=>setPriceInput(e.target.value)} className="flex-1 bg-slate-50 border rounded-xl px-3 py-2 text-xs font-bold" />
+          <button onClick={()=>onSavePrice(priceInput)} className="bg-slate-900 text-white font-extrabold px-4 rounded-xl text-xs">💾 حفظ السعر</button>
+        </div>
+        <p className="text-[10px] text-slate-500">العروض الحصرية أدناه تُخصم تلقائياً من هذا السعر عند الاشتراك.</p>
+      </div>
+    </div>
+  );
+}
+
+function DiscountAdminPanel({ products, onSave }) {
+  const [drafts, setDrafts] = useState({});
+  const [q, setQ] = useState('');
+  const shown = products.filter(p => (p.name||'').toLowerCase().includes(q.toLowerCase()));
+  const val = (p, k) => drafts[p.id]?.[k] ?? (Number(p[k])||0);
+  const setDraft = (p, k, v) => setDrafts(d => ({ ...d, [p.id]: { ...(d[p.id]||{}), [k]: v } }));
+  return (
+    <div className="space-y-3">
+      <input type="text" value={q} onChange={e=>setQ(e.target.value)} placeholder="ابحث عن منتج..." className="w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs font-bold" />
+      {shown.length === 0 ? <p className="text-xs text-slate-400 text-center py-4">لا منتجات</p> : shown.map(p => {
+        const base = Number(p.price)||0;
+        const reg = val(p,'discount'), prem = val(p,'premiumDiscount');
+        return (
+          <div key={p.id} className="bg-slate-50 p-3 rounded-xl border space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-black text-xs truncate">{p.emoji||'🛒'} {p.name}</span>
+              <span className="text-[11px] font-bold text-slate-500 line-through">{base.toFixed(2)} ر.س</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-[10px] font-bold text-slate-600">👤 لغير المشتركين %
+                <input type="number" min="0" max="100" value={reg} onChange={e=>setDraft(p,'discount',e.target.value)} className="w-full bg-white border rounded-lg px-2 py-1.5 text-xs font-bold mt-1" />
+              </label>
+              <label className="text-[10px] font-bold text-violet-700">💎 للمشتركين %
+                <input type="number" min="0" max="100" value={prem} onChange={e=>setDraft(p,'premiumDiscount',e.target.value)} className="w-full bg-white border border-violet-200 rounded-lg px-2 py-1.5 text-xs font-bold mt-1" />
+              </label>
+            </div>
+            <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+              <span>👤 {(base*(1-(Number(reg)||0)/100)).toFixed(2)} · 💎 {(base*(1-(Number(prem)||0)/100)).toFixed(2)} ر.س</span>
+              <button type="button" onClick={()=>{ onSave(p.id, reg, prem); setDrafts(d => { const c={...d}; delete c[p.id]; return c; }); }} className="bg-emerald-600 text-white font-black px-3 py-1.5 rounded-lg text-[11px]">💾 حفظ</button>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -619,7 +754,10 @@ function GroceryApp() {
   const [storeLogo, setStoreLogo] = useState({ emoji:'🛒', dataUrl:'' });
   const [botConfig, setBotConfig] = useState({ enabled:true });
   const [siteThemeId, setSiteThemeId] = useState('emerald');
-  const [soundsConfig, setSoundsConfig] = useState(DEFAULT_SOUNDS);
+  const [videoAds, setVideoAds] = useState([]);
+  const [videoModal, setVideoModal] = useState(null);
+  const [activeVideoPopup, setActiveVideoPopup] = useState(null);
+  const [skipTimer, setSkipTimer] = useState(0);
   const [debtRequests, setDebtRequests] = useState([]);
   const [broadcasts, setBroadcasts] = useState([]);
 
@@ -627,6 +765,11 @@ function GroceryApp() {
   const [suggestions, setSuggestions] = useState([]);
   const [userChatRead, setUserChatRead] = useState({});
   const [gameScores, setGameScores] = useState({});
+  const [premiumMembers, setPremiumMembers] = useState({});
+  const [premiumRequests, setPremiumRequests] = useState([]);
+  const [premiumOffers, setPremiumOffers] = useState([]);
+  const [premiumSettings, setPremiumSettings] = useState({ price: PREMIUM_PRICE });
+  const [premiumModalOpen, setPremiumModalOpen] = useState(false);
 
   const [userAccounts, setUserAccounts] = useState({});
   const [accountsLoaded, setAccountsLoaded] = useState(false);
@@ -661,7 +804,6 @@ function GroceryApp() {
   const [categoriesModal, setCategoriesModal] = useState(null);
   const [logoModal, setLogoModal] = useState(null);
   const [themeModal, setThemeModal] = useState(null);
-  const [soundsModal, setSoundsModal] = useState(null);
   const [broadcastModal, setBroadcastModal] = useState(null);
   const [supportPinModalOpen, setSupportPinModalOpen] = useState(false);
   const [adminPinModalOpen, setAdminPinModalOpen] = useState(false);
@@ -687,6 +829,8 @@ function GroceryApp() {
   const [dismissedBroadcasts, setDismissedBroadcasts] = useState(() => { try { return JSON.parse(localStorage.getItem(LS_KEYS.DISMISSED_BROADCASTS)||'[]'); } catch { return []; } });
   const [dismissedLowStock, setDismissedLowStock] = useState(() => { try { return JSON.parse(localStorage.getItem(LS_KEYS.DISMISSED_LOW_STOCK)||'[]'); } catch { return []; } });
   const [broadcastsSeen, setBroadcastsSeen] = useState(() => { try { return Number(localStorage.getItem(LS_KEYS.BROADCASTS_SEEN)||0); } catch { return 0; } });
+  const [soundsConfig, setSoundsConfig] = useState(DEFAULT_SOUNDS);
+
 
   useEffect(() => { try { localStorage.setItem(LS_KEYS.DISMISSED_NOTIFS, JSON.stringify(dismissedNotifs)); } catch {} }, [dismissedNotifs]);
   useEffect(() => { try { localStorage.setItem(LS_KEYS.DISMISSED_BROADCASTS, JSON.stringify(dismissedBroadcasts)); } catch {} }, [dismissedBroadcasts]);
@@ -829,7 +973,7 @@ function GroceryApp() {
 
   const lastLowStockCountRef = useRef(0);
   useEffect(() => {
-    if (isAdminAuthenticated && visibleLowStockAlerts.length > lastLowStockCountRef.current && lastLowStockCountRef.current > 0) {
+    if (isAdminAuthenticated && loadingStates.products === false && visibleLowStockAlerts.length > lastLowStockCountRef.current && lastLowStockCountRef.current > 0) {
       playPreset('alert', 0.15);
       showBrowserNotification('⚠️ مخزون منخفض!', `${visibleLowStockAlerts.length} منتجات قاربت على النفاذ`, { icon:storeLogo.dataUrl||undefined, tag:'lowstock-'+Date.now() });
     }
@@ -838,7 +982,7 @@ function GroceryApp() {
 
   const lastBroadcastRef = useRef(null);
   useEffect(() => {
-    if (visibleBroadcasts.length > 0) {
+    if (accountsLoaded && visibleBroadcasts.length > 0) {
       const newest = visibleBroadcasts[0];
       if (lastBroadcastRef.current !== newest.id) {
         lastBroadcastRef.current = newest.id;
@@ -851,7 +995,7 @@ function GroceryApp() {
         }
       }
     }
-  }, [visibleBroadcasts, currentChatUser, soundsConfig]);
+  }, [visibleBroadcasts, currentChatUser, soundsConfig, accountsLoaded]);
 
   useEffect(() => {
     let isMounted = true; let unsubscribers = [];
@@ -907,6 +1051,11 @@ function GroceryApp() {
           setAccountsLoaded(true);
           const dr = allDocs.find(d => d._id==='debtPaymentRequests'); if (dr && Array.isArray(dr.list)) setDebtRequests(dr.list);
           const br = allDocs.find(d => d._id==='broadcastNotifications'); if (br && Array.isArray(br.list)) setBroadcasts([...br.list].sort((a,b)=>(b.timestamp||0)-(a.timestamp||0)).slice(0, 20));
+          const va = allDocs.find(d => d._id==='videoAds'); if (va && Array.isArray(va.list)) setVideoAds(va.list);
+          const pm = allDocs.find(d => d._id==='premiumMembers'); if (pm && pm.map && typeof pm.map==='object') setPremiumMembers(pm.map);
+          const prq = allDocs.find(d => d._id==='premiumRequests'); if (prq && Array.isArray(prq.list)) setPremiumRequests(prq.list);
+          const pof = allDocs.find(d => d._id==='premiumOffers'); if (pof && Array.isArray(pof.list)) setPremiumOffers(pof.list);
+          const ps = allDocs.find(d => d._id==='premiumSettings'); if (ps && ps.price != null) setPremiumSettings({ price: Number(ps.price)||0 });
           setRawStats(s => ({ ...s, data: allDocs.length }));
           setCloudStatus('online'); setCloudMessage(`متصل — ${allDocs.length} مستند`);
           setLoadingStates(s => ({ ...s, products: false }));
@@ -959,7 +1108,15 @@ function GroceryApp() {
   }, [debtsMap]);
 
   const totalFamilyDebt = useMemo(() => Object.values(debtsMap).reduce((s,v)=>s+(Number(v)||0),0), [debtsMap]);
-  const cartTotal = useMemo(() => cart.reduce((s,i)=>s+i.price*i.qty,0), [cart]);
+  const isMemberNow = !!(currentChatUser && premiumMembers[currentChatUser]?.expiresAt > Date.now());
+  const priceInfo = (p) => {
+    const base = Number(p.price)||0;
+    const regPct = Math.max(0, Math.min(100, Number(p.discount)||0));
+    const premPct = Math.max(0, Math.min(100, Number(p.premiumDiscount)||0));
+    const pct = isMemberNow ? premPct : regPct;
+    return { base, pct, premPct, final: base*(1-pct/100) };
+  };
+  const cartTotal = useMemo(() => cart.reduce((s,i)=>{ const prod = products.find(p=>String(p.id)===String(i.id)) || i; return s + priceInfo(prod).final*i.qty; }, 0), [cart, products, premiumMembers, currentChatUser]);
   const cartCount = useMemo(() => cart.reduce((s,i)=>s+i.qty,0), [cart]);
   const allCategories = useMemo(() => {
     if (categories.length) return categories;
@@ -1078,6 +1235,50 @@ function GroceryApp() {
     } catch (err) { setNotificationModal({ title:'❌ فشل', message: err.message }); }
   };
 
+  const isPremiumActive = (name) => { const m = premiumMembers[name]; return !!(m && m.expiresAt > Date.now()); };
+  const bestPremiumOffer = premiumOffers.reduce((m,o)=>Math.max(m, Number(o.percent)||0), 0);
+  const subPrice = Math.max(0, (Number(premiumSettings.price) || 0) * (1 - bestPremiumOffer/100));
+  const savePremium = async (patch) => { await updateStoreDataDoc('premiumMembers', { map: patch }); };
+  const handleRequestPremium = async () => {
+    if (!currentChatUser || currentChatUser === 'الدعم') return;
+    if (premiumRequests.some(r => r.name === currentChatUser && r.status === 'pending')) { setNotificationModal({ title:'⏳', message:'لديك طلب اشتراك قيد المراجعة.' }); return; }
+    const req = { id:'pr_'+Date.now(), name:currentChatUser, amount:Number(subPrice.toFixed(2)), timeString:new Date().toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'}), status:'pending' };
+    try { await updateStoreDataDoc('premiumRequests', { list:[req, ...premiumRequests] }); setNotificationModal({ title:'✅ تم', message:`تم إرسال طلب الاشتراك (${subPrice.toFixed(2)} ر.س). سيتم تفعيله بعد التأكد من الدفع.` }); }
+    catch (err) { setNotificationModal({ title:'❌ فشل', message: err.message }); }
+  };
+  const approvePremiumRequest = async (req) => {
+    const expiresAt = Date.now() + PREMIUM_DAYS*24*60*60*1000;
+    try {
+      await savePremium({ ...premiumMembers, [req.name]: { expiresAt, activatedAt: Date.now() } });
+      await updateStoreDataDoc('premiumRequests', { list: premiumRequests.map(r => r.id===req.id ? { ...r, status:'approved' } : r) });
+      setNotificationModal({ title:'💎 تم التفعيل', message:`تم تفعيل بريميوم لـ(${req.name}) لمدة ${PREMIUM_DAYS} يوم.` });
+    } catch (err) { setNotificationModal({ title:'❌ فشل', message: err.message }); }
+  };
+  const extendOrCancelPremium = async (name, action) => {
+    try {
+      if (action==='cancel') { const copy = { ...premiumMembers }; delete copy[name]; await savePremium(copy); }
+      else { const base = Math.max(Date.now(), premiumMembers[name]?.expiresAt || 0); await savePremium({ ...premiumMembers, [name]: { expiresAt: base + PREMIUM_DAYS*24*60*60*1000, activatedAt: premiumMembers[name]?.activatedAt || Date.now() } }); }
+    } catch (err) { setNotificationModal({ title:'❌ فشل', message: err.message }); }
+  };
+  const saveProductDiscount = async (productId, reg, prem) => {
+    const clamp = (v) => Math.max(0, Math.min(100, Number(v)||0));
+    const newList = products.map(p => String(p.id)===String(productId) ? { ...p, discount: clamp(reg), premiumDiscount: clamp(prem) } : p);
+    try { await updateStoreDataDoc('products', { list: newList }); setNotificationModal({ title:'✅ تم', message:'تم حفظ خصم المنتج.' }); }
+    catch (err) { setNotificationModal({ title:'❌ فشل', message: err.message }); }
+  };
+  const savePremiumSettings = async (price) => {
+    const v = Math.max(0, Number(price)||0);
+    try { await updateStoreDataDoc('premiumSettings', { price: v }); setPremiumSettings({ price: v }); setNotificationModal({ title:'💰 تم', message:`سعر الاشتراك الآن ${v.toFixed(2)} ر.س.` }); }
+    catch (err) { setNotificationModal({ title:'❌ فشل', message: err.message }); }
+  };
+  const savePremiumOffers = async (list) => {
+    try { await updateStoreDataDoc('premiumOffers', { list }); setNotificationModal({ title:'✅ تم', message:'تم حفظ العروض.' }); }
+    catch (err) { setNotificationModal({ title:'❌ فشل', message: err.message }); }
+  };
+  const setPremiumRequestStatus = async (id, status) => {
+    try { await updateStoreDataDoc('premiumRequests', { list: premiumRequests.map(r => r.id === id ? { ...r, status } : r) }); }
+    catch (err) { setNotificationModal({ title:'❌ فشل', message: err.message }); }
+  };
   const handleUpdateSuggestionStatus = async (id, status) => {
     playSound('click');
     const newList = suggestions.map(s => s.id === id ? { ...s, status } : s);
@@ -1336,7 +1537,6 @@ function GroceryApp() {
     catch (err) { setNotificationModal({ title:'❌ فشل', message: err.message }); }
   };
   const handleSaveTheme = async () => { try { await updateStoreDataDoc('siteTheme', { themeId: themeModal, updatedAt: Date.now() }); setThemeModal(null); setNotificationModal({ title:'🎨 تم', message:`الثيم: ${SITE_THEMES[themeModal].label}` }); } catch (err) { setNotificationModal({ title:'❌ فشل', message: err.message }); } };
-  const handleSaveSounds = async () => { try { await updateStoreDataDoc('soundsConfig', { config: soundsModal, updatedAt: Date.now() }); setSoundsModal(null); setNotificationModal({ title:'🎵 تم', message:'تم حفظ إعدادات الأصوات.' }); } catch (err) { setNotificationModal({ title:'❌ فشل', message: err.message }); } };
   const handleSendBroadcast = async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -1376,6 +1576,42 @@ function GroceryApp() {
     setDebtRequests(newList);
     try { await updateStoreDataDoc('debtPaymentRequests', { list:newList }); } catch {}
   };
+  const handleSaveVideoAd = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const videoUrl = (fd.get('videoUrl') || '').trim();
+    const skipSeconds = Math.max(0, parseInt(fd.get('skipSeconds')) || 5);
+    const title = (fd.get('title') || '').trim();
+    if (!videoUrl) return;
+    playSound('cash');
+    const newAd = {
+      id: 'v_' + Date.now(),
+      videoUrl,
+      skipSeconds,
+      title: title || 'إعلان مميز',
+      active: true,
+      timestamp: Date.now()
+    };
+    try {
+      const newList = [newAd, ...videoAds];
+      await updateStoreDataDoc('videoAds', { list: newList });
+      setVideoModal(null);
+      setNotificationModal({ title: '✅ تم الحفظ', message: 'تم حفظ إعلان الفيديو بنجاح.' });
+    } catch (err) {
+      setNotificationModal({ title: '❌ فشل', message: err.message });
+    }
+  };
+
+  const handleDeleteVideoAd = async (id) => {
+    playSound('click');
+    if (!confirm('حذف إعلان الفيديو هذا؟')) return;
+    try {
+      const newList = videoAds.filter(v => v.id !== id);
+      await updateStoreDataDoc('videoAds', { list: newList });
+    } catch (err) {
+      setNotificationModal({ title: '❌ فشل', message: err.message });
+    }
+  };
   const handleSaveBanner = async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -1397,7 +1633,17 @@ function GroceryApp() {
     const fd = new FormData(e.target);
     const existingId = productModal.data?.id; let newId = existingId;
     if (!newId) { const nums = products.map(p => Number(p.id)||0); newId = (nums.length ? Math.max(...nums) : 0) + 1; }
-    const newProduct = { id:newId, name:fd.get('name').trim(), price:parseFloat(fd.get('price')) || 0, desc:fd.get('desc')?.trim() || '', emoji:fd.get('emoji') || '🛒', category:fd.get('category') || '', imageUrl:'', stock: Math.max(0, parseInt(fd.get('stock')) || 0) };
+    const newProduct = {
+      id: newId,
+      name: fd.get('name').trim(),
+      price: parseFloat(fd.get('price')) || 0,
+      discountPrice: fd.get('discountPrice') ? parseFloat(fd.get('discountPrice')) : null,
+      desc: fd.get('desc')?.trim() || '',
+      emoji: fd.get('emoji') || '🛒',
+      category: fd.get('category') || '',
+      imageUrl: '',
+      stock: Math.max(0, parseInt(fd.get('stock')) || 0)
+    };
     const newList = existingId ? products.map(p => String(p.id) === String(existingId) ? { ...p, ...newProduct } : p) : [...products, newProduct];
     try {
       await updateStoreDataDoc('products', { list:newList });
@@ -1555,11 +1801,12 @@ function GroceryApp() {
   const confirmOrderWithLocation = async () => {
     if (isSubmitting) return;
     if (!selectedLocation) { setNotificationModal({ title:'⚠️', message:'اختر موقعك.' }); return; }
-    if (!dbInstance || !pendingPaymentMethod) return;
+    if (!pendingPaymentMethod) { setLocationModalOpen(false); setSelectedLocation(''); setCartDrawerOpen(true); return; }
+    if (!dbInstance) return;
     setIsSubmitting(true); playSound('cash');
     const buyerForOrder = currentChatUser; const locationForOrder = selectedLocation; const paymentForOrder = pendingPaymentMethod; const totalForOrder = cartTotal;
     const isDebt = paymentForOrder === 'دين 📒';
-    const items = cart.map(i => ({ id:i.id, name:i.name, price:i.price, qty:i.qty, desc:i.desc||'', emoji:i.emoji||'🛒', category:i.category||'', imageUrl:i.imageUrl||'' }));
+    const items = cart.map(i => ({ id:i.id, name:i.name, price:Number(priceInfo(products.find(p=>String(p.id)===String(i.id))||i).final.toFixed(2)), qty:i.qty, desc:i.desc||'', emoji:i.emoji||'🛒', category:i.category||'', imageUrl:i.imageUrl||'' }));
     const list = items.map(i => `• ${i.name} × ${i.qty} (${(i.price*i.qty).toFixed(2)} ر.س)`).join('\n');
     const timeNow = new Date().toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'});
     const msg = `🛒 *طلب جديد*\n\n👤 ${buyerForOrder}\n📍 ${locationForOrder}\n💳 ${paymentForOrder}\n⏰ ${timeNow}\n\n${list}\n\n💰 ${totalForOrder.toFixed(2)} ر.س`;
@@ -1603,8 +1850,27 @@ function GroceryApp() {
   const statusColor = cloudStatus==='online' ? 'bg-emerald-400' : cloudStatus==='connecting' ? 'bg-amber-400 animate-pulse' : 'bg-red-400';
   const isAdmin = currentChatUser === 'الدعم' && isAdminAuthenticated;
 
-  const openBroadcastPanel = () => {
+  useEffect(() => {
+    if (currentChatUser && videoAds.length > 0) {
+      const activeAd = videoAds.find(v => v.active !== false);
+      if (activeAd) {
+        setActiveVideoPopup(activeAd);
+        setSkipTimer(Number(activeAd.skipSeconds) || 5);
+      }
+    }
+  }, [currentChatUser, videoAds]);
+
+  useEffect(() => {
+    let interval = null;
+    if (activeVideoPopup && skipTimer > 0) {
+      interval = setInterval(() => {
+        setSkipTimer(t => (t > 0 ? t - 1 : 0));
+      }, 1000);
+    }
+    return () => { if (interval) clearInterval(interval); };
+  }, [activeVideoPopup, skipTimer]);
     playSound('click');
+  const openBroadcastPanel = () => {
     setBroadcastPanelOpen(true);
     const newestTs = broadcasts.length > 0 ? (broadcasts[0].timestamp || 0) : Date.now();
     setBroadcastsSeen(newestTs);
@@ -1623,7 +1889,8 @@ function GroceryApp() {
       : stock <= 3 ? { bg:'bg-amber-500 text-white border-amber-600', text:`⚠️ ${stock}` }
       : { bg:'bg-emerald-500 text-white border-emerald-600', text:`📦 ${stock}` };
     return (
-      <div key={p.id} className="bg-white rounded-2xl p-2.5 md:p-4 border border-slate-200 shadow-sm hover:shadow-md transition flex flex-col relative">
+      <div key={p.id} className={`rounded-2xl p-2.5 md:p-4 transition flex flex-col relative ${isMemberNow ? 'member-card hover:-translate-y-1' : 'bg-white border border-slate-200 shadow-sm hover:shadow-md'}`}>
+        {isMemberNow && <span className="absolute -top-2 right-3 z-10 bg-gradient-to-l from-amber-400 to-yellow-500 text-amber-950 text-[9px] md:text-[10px] font-black px-2 py-0.5 rounded-full shadow">💎 سعر المشترك</span>}
         <button type="button" onClick={(e)=>{ e.stopPropagation(); openProductDetails(p); }}
           className="relative w-full h-32 md:h-48 bg-white rounded-xl md:rounded-2xl overflow-hidden mb-2 md:mb-3 border border-slate-100 flex items-center justify-center cursor-pointer group">
           {imgSrc ? (
@@ -1646,7 +1913,19 @@ function GroceryApp() {
         {p.desc && <p className="text-[10px] md:text-[11px] text-slate-500 mt-0.5 line-clamp-1">{p.desc}</p>}
         <div className="mt-2 md:mt-3 pt-2 md:pt-3 border-t border-slate-100 space-y-1.5 md:space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs md:text-base font-black text-brand">{(Number(p.price)||0).toFixed(2)} <span className="text-[9px] md:text-xs">ر.س</span></span>
+            {(() => { const pi = priceInfo(p); return (!isMemberNow && pi.premPct > 0 && pi.regPct === 0) ? (
+              <span className="flex flex-col leading-tight">
+                <span className="text-xs md:text-base font-black text-brand">{pi.base.toFixed(2)} <span className="text-[9px] md:text-xs">ر.س</span></span>
+                <span className="text-[8px] md:text-[10px] font-black text-violet-700 bg-violet-50 border border-violet-200 px-1 rounded mt-0.5">🔒 خصم {pi.premPct}% للمشتركين — اشترك لتستخدمه</span>
+              </span>
+            ) : pi.pct > 0 ? (
+              <span className="flex flex-col leading-tight">
+                <span className="text-[9px] md:text-[11px] line-through text-slate-400">{pi.base.toFixed(2)} ر.س</span>
+                <span className="text-xs md:text-base font-black text-brand">{pi.final.toFixed(2)} <span className="text-[9px] md:text-xs">ر.س</span>
+                  {isMemberNow && pi.premPct > 0 && <span className="mr-1 text-[8px] md:text-[9px] bg-violet-600 text-white px-1 rounded">💎 خاص بك</span>}
+                </span>
+              </span>
+            ) : (<span className="text-xs md:text-base font-black text-brand">{pi.base.toFixed(2)} <span className="text-[9px] md:text-xs">ر.س</span></span>); })()}
           </div>
           <div className="grid grid-cols-2 gap-1 md:gap-1.5">
             <button type="button" onClick={(e)=>{ e.stopPropagation(); addToCart(p, e.currentTarget.parentElement.parentElement.parentElement.querySelector('img')); }}
@@ -1666,9 +1945,10 @@ function GroceryApp() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-slate-100">
+    <div className={`min-h-screen flex flex-col justify-between ${isMemberNow ? 'bg-amber-50' : 'bg-slate-100'}`}>
       <style>{`
-        .header-gradient { background: linear-gradient(to right, ${siteTheme.headerFrom}, ${siteTheme.headerVia}, ${siteTheme.headerTo}) !important; }
+        .header-gradient { background: ${isMemberNow ? 'linear-gradient(to right, #78350f, #f59e0b, #fcd34d)' : `linear-gradient(to right, ${siteTheme.headerFrom}, ${siteTheme.headerVia}, ${siteTheme.headerTo})`} !important; }
+        .member-card { border: 2px solid #f59e0b !important; box-shadow: 0 0 0 3px #fde68a, 0 10px 25px rgba(245,158,11,0.25) !important; background: linear-gradient(180deg,#fffbeb,#ffffff) !important; }
         .btn-brand { background-color: ${siteTheme.primary} !important; color: white !important; }
         .btn-brand:hover:not(:disabled) { background-color: ${siteTheme.primaryHover} !important; }
         .btn-brand:disabled { background-color: #cbd5e1 !important; color: #64748b !important; cursor: not-allowed !important; }
@@ -1702,6 +1982,7 @@ function GroceryApp() {
                     <h1 className="text-sm md:text-2xl font-black truncate">بقالة أم محمد</h1>
                     <span className="bg-white/20 text-white text-[8px] md:text-xs px-1.5 md:px-2 py-0.5 rounded-full font-bold whitespace-nowrap">v{APP_VERSION}</span>
                     {isAdmin && <span className="bg-emerald-400 text-emerald-950 text-[8px] md:text-[10px] px-1.5 md:px-2 py-0.5 rounded-full font-black whitespace-nowrap">👑 إداري</span>}
+                    {isMemberNow && <span className="bg-gradient-to-l from-amber-300 to-yellow-400 text-amber-950 text-[8px] md:text-[10px] px-1.5 md:px-2 py-0.5 rounded-full font-black whitespace-nowrap">💎 مشترك</span>}
                   </div>
                   <div className="flex flex-wrap items-center gap-1 md:gap-2 mt-0.5">
                     <p className="text-[9px] md:text-xs text-white/90 flex items-center gap-1 min-w-0">
@@ -1832,6 +2113,16 @@ function GroceryApp() {
               </div>
             </div>
 
+            {currentChatUser && currentChatUser !== 'الدعم' && (
+              <div className="rounded-2xl md:rounded-3xl p-4 md:p-5 bg-gradient-to-l from-violet-600 to-fuchsia-600 text-white shadow-md flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <div className="font-black text-sm md:text-base">💎 اشتراك بريميوم</div>
+                  <div className="text-[10px] md:text-xs opacity-90">{subPrice.toFixed(2)} ر.س شهرياً · خصومات وعروض حصرية وأسعار خاصة</div>
+                </div>
+                <button onClick={()=>{ playSound('click'); setPremiumModalOpen(true); }} className="bg-white text-violet-700 font-black px-3 py-2 rounded-xl text-xs">{isPremiumActive(currentChatUser) ? 'إدارة الاشتراك' : 'اشترك الآن'}</button>
+              </div>
+            )}
+
             {storeStatus.isOpen && (banner.title || banner.kicker || banner.message) && (
               <div className="rounded-2xl md:rounded-3xl p-4 md:p-5 shadow-sm" style={{ background:`linear-gradient(to left, ${currentBannerTheme.bgFrom}, ${currentBannerTheme.bgTo})`, color:currentBannerTheme.text }}>
                 {banner.kicker && <span className="text-[10px] md:text-[11px] bg-black/25 text-white font-extrabold px-2 py-0.5 rounded-full">{banner.kicker}</span>}
@@ -1911,13 +2202,15 @@ function GroceryApp() {
                           <div className="mt-2">
                             {isDone && <span className="text-[10px] md:text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">✅ تم التوفير</span>}
                             {isRejected && <span className="text-[10px] md:text-xs bg-red-100 text-red-800 px-2 py-0.5 rounded-full font-bold">❌ غير متاح حالياً</span>}
-                            {!isDone && !isRejected && <span className="text-[10px] md:text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold">⏳ قيد المراجعة</span>}
+                            {sg.status === 'progress' && <span className="text-[10px] md:text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full font-bold">🛠️ قيد التوفير</span>}
+                            {!isDone && !isRejected && sg.status !== 'progress' && <span className="text-[10px] md:text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold">⏳ قيد المراجعة</span>}
                           </div>
                         </div>
                       </div>
                       {isAdmin && (
-                        <div className="mt-3 pt-3 border-t border-slate-200 grid grid-cols-3 gap-1.5">
+                        <div className="mt-3 pt-3 border-t border-slate-200 grid grid-cols-2 md:grid-cols-4 gap-1.5">
                           <button onClick={()=>handleUpdateSuggestionStatus(sg.id, 'done')} className="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-extrabold py-2 rounded-lg text-[10px] md:text-[11px]">✅ تم</button>
+                          <button onClick={()=>handleUpdateSuggestionStatus(sg.id, 'progress')} className="bg-blue-100 hover:bg-blue-200 text-blue-800 font-extrabold py-2 rounded-lg text-[10px] md:text-[11px]">🛠️ قيد التوفير</button>
                           <button onClick={()=>handleUpdateSuggestionStatus(sg.id, 'rejected')} className="bg-amber-100 hover:bg-amber-200 text-amber-800 font-extrabold py-2 rounded-lg text-[10px] md:text-[11px]">❌ رفض</button>
                           <button onClick={()=>handleDeleteSuggestion(sg.id)} className="bg-red-100 hover:bg-red-200 text-red-700 font-extrabold py-2 rounded-lg text-[10px] md:text-[11px]">🗑️ حذف</button>
                         </div>
@@ -1951,10 +2244,10 @@ function GroceryApp() {
                 const senderDisplay = userAccounts[msg.sender]?.displayName || msg.sender;
                 return (
                   <div key={msg._id} className={`flex items-end gap-1.5 md:gap-2.5 ${isMine?'flex-row-reverse':''}`}>
-                    <AnonymousAvatar size={28} className={isSupport?'ring-2 ring-amber-400':''} />
-                    <div className={`max-w-[80%] rounded-2xl p-2 md:p-3 shadow-sm ${isMine?'chat-mine':isSupport?'bg-amber-100 text-slate-900 border border-amber-300':'bg-white border border-slate-200'}`}>
+                    <AnonymousAvatar size={28} className={isSupport?'ring-2 ring-amber-400':isPremiumActive(msg.sender)?'ring-2 ring-amber-400 ring-offset-1':''} />
+                    <div className={`max-w-[80%] rounded-2xl p-2 md:p-3 shadow-sm ${isMine?'chat-mine':isSupport?'bg-amber-100 text-slate-900 border border-amber-300':isPremiumActive(msg.sender)?'bg-gradient-to-b from-amber-50 to-white border-2 border-amber-400 shadow-amber-200':'bg-white border border-slate-200'}`}>
                       <div className="flex items-center justify-between gap-2 md:gap-4 mb-0.5 md:mb-1">
-                        <span className={`text-[10px] md:text-[11px] font-black ${isMine?'text-white/85':'text-slate-500'}`}>{isSupport?'⭐ الدعم':senderDisplay}</span>
+                        <span className={`text-[10px] md:text-[11px] font-black ${isMine?'text-white/85':'text-slate-500'}`}>{isSupport?'⭐ الدعم':((isPremiumActive(msg.sender)?'💎 ':'')+senderDisplay)}</span>{isPremiumActive(msg.sender) && !isSupport && <span className="text-[8px] md:text-[9px] font-black bg-gradient-to-l from-amber-300 to-yellow-400 text-amber-950 px-1.5 rounded-full mr-1">مشترك</span>}
                         <span className={`text-[9px] md:text-[10px] ${isMine?'text-white/75':'text-slate-400'}`}>{msg.timeString || tsToTime(msg.timestamp)}</span>
                       </div>
                       <p className="text-xs md:text-sm font-semibold whitespace-pre-wrap">{msg.text}</p>
@@ -2070,7 +2363,7 @@ function GroceryApp() {
               </div>
             </div>
 
-            <AdminSection title="حسابات المستخدمين" icon="👥" badge={`${Object.keys(userAccounts).length} حساب`} defaultOpen={true}>
+            <AdminSection title="حسابات المستخدمين" icon="👥" badge={`${Object.keys(userAccounts).length} حساب`} defaultOpen={false}>
               {Object.keys(userAccounts).length === 0 ? (
                 <p className="text-xs text-slate-400 text-center py-4">لا حسابات مسجلة بعد</p>
               ) : (
@@ -2148,7 +2441,7 @@ function GroceryApp() {
               </div>
             </AdminSection>
 
-            <AdminSection title="اقتراحات العملاء" icon="💡" badge={`${suggestions.length} (${newSuggestionsCount} جديد)`} defaultOpen={newSuggestionsCount > 0}>
+            <AdminSection title="اقتراحات العملاء" icon="💡" badge={`${suggestions.length} (${newSuggestionsCount} جديد)`} defaultOpen={false}>
               {suggestions.length === 0 ? (<p className="text-xs text-slate-400 text-center py-4">لا اقتراحات بعد</p>) : (
                 <div className="space-y-2 md:space-y-3">
                   {suggestions.map(sg => {
@@ -2167,8 +2460,9 @@ function GroceryApp() {
                             <p className="text-xs md:text-sm text-slate-700 mt-1.5 whitespace-pre-wrap">{sg.text}</p>
                           </div>
                         </div>
-                        <div className="mt-2 md:mt-3 pt-2 md:pt-3 border-t border-slate-200 grid grid-cols-3 gap-1.5 md:gap-2">
+                        <div className="mt-2 md:mt-3 pt-2 md:pt-3 border-t border-slate-200 grid grid-cols-2 md:grid-cols-4 gap-1.5 md:gap-2">
                           <button onClick={()=>handleUpdateSuggestionStatus(sg.id, 'done')} className="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-extrabold py-1.5 md:py-2 rounded-lg text-[10px] md:text-[11px]">✅ تم</button>
+                          <button onClick={()=>handleUpdateSuggestionStatus(sg.id, 'progress')} className="bg-blue-100 hover:bg-blue-200 text-blue-800 font-extrabold py-1.5 md:py-2 rounded-lg text-[10px] md:text-[11px]">🛠️ قيد التوفير</button>
                           <button onClick={()=>handleUpdateSuggestionStatus(sg.id, 'rejected')} className="bg-amber-100 hover:bg-amber-200 text-amber-800 font-extrabold py-1.5 md:py-2 rounded-lg text-[10px] md:text-[11px]">❌ رفض</button>
                           <button onClick={()=>handleDeleteSuggestion(sg.id)} className="bg-red-100 hover:bg-red-200 text-red-700 font-extrabold py-1.5 md:py-2 rounded-lg text-[10px] md:text-[11px]">🗑️</button>
                         </div>
@@ -2179,7 +2473,7 @@ function GroceryApp() {
               )}
             </AdminSection>
 
-            <AdminSection title="إدارة المخزون" icon="📦" badge={`${products.length} منتج · ${lowStockProducts.length} منخفض`} defaultOpen={lowStockProducts.length > 0}>
+            <AdminSection title="إدارة المخزون" icon="📦" badge={`${products.length} منتج · ${lowStockProducts.length} منخفض`} defaultOpen={false}>
               {products.length === 0 ? (<p className="text-xs text-slate-400 text-center py-4">لا منتجات</p>) : (
                 <>
                   {lowStockProducts.length > 0 && (
@@ -2276,17 +2570,6 @@ function GroceryApp() {
               )}
             </AdminSection>
 
-            <AdminSection title="الأصوات والإشعارات" icon="🎵" badge={`${notifPermission==='granted'?'مفعّلة ✅':notifPermission==='denied'?'ممنوعة ❌':'غير مفعّلة'}`}>
-              <button onClick={()=>setSoundsModal({ ...soundsConfig })} className="w-full bg-brand-light px-3 py-2.5 md:py-3 rounded-xl text-[11px] md:text-xs font-extrabold">🎵 إعداد الأصوات</button>
-              <div className={`p-3 md:p-4 rounded-xl md:rounded-2xl flex flex-wrap items-center justify-between gap-2 md:gap-3 ${notifPermission==='granted'?'bg-emerald-50 border border-emerald-200':'bg-amber-50 border border-amber-200'}`}>
-                <div>
-                  <div className="font-black text-xs md:text-sm">🔔 إشعارات المتصفح</div>
-                  <div className="text-[10px] md:text-[11px] text-slate-500 mt-0.5">{notifPermission==='granted'?'مفعّلة':notifPermission==='denied'?'ممنوعة':notifPermission==='unsupported'?'غير مدعومة':'غير مفعّلة'}</div>
-                </div>
-                {notifPermission !== 'granted' && notifPermission !== 'unsupported' && (<button onClick={requestNotifPermission} className="bg-emerald-600 hover:bg-emerald-700 text-white font-black px-3 md:px-4 py-2 md:py-2.5 rounded-xl text-[11px] md:text-xs">🔔 تفعيل</button>)}
-                {notifPermission === 'granted' && (<button onClick={()=>showBrowserNotification('🔔 اختبار','الإشعارات تعمل!',{requireInteraction:false})} className="bg-white border border-emerald-300 text-emerald-700 font-black px-3 md:px-4 py-2 md:py-2.5 rounded-xl text-[11px] md:text-xs">🧪 اختبار</button>)}
-              </div>
-            </AdminSection>
 
             <AdminSection title="الإعلانات المرسلة" icon="📢" badge={`${broadcasts.length}`}>
               <button onClick={()=>setBroadcastModal({ title:'', message:'' })} className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold py-2.5 md:py-3 rounded-xl text-[11px] md:text-xs">📢 إرسال إعلان</button>
@@ -2387,6 +2670,18 @@ function GroceryApp() {
               )}
             </AdminSection>
 
+            <AdminSection title="البريميوم" icon="💎" badge={`${Object.values(premiumMembers).filter(m => m.expiresAt > Date.now()).length} مشترك`}>
+              <PremiumAdminPanel premiumMembers={premiumMembers} premiumRequests={premiumRequests} premiumOffers={premiumOffers}
+                onRequestStatus={setPremiumRequestStatus} onApprove={approvePremiumRequest}
+                onExtend={(n)=>extendOrCancelPremium(n,'extend')} onCancel={(n)=>extendOrCancelPremium(n,'cancel')}
+                premiumPrice={premiumSettings.price} onSavePrice={savePremiumSettings}
+                onSaveOffers={savePremiumOffers} />
+            </AdminSection>
+
+            <AdminSection title="الخصومات" icon="🏷️" badge={`${products.filter(p => (Number(p.discount)||0)>0 || (Number(p.premiumDiscount)||0)>0).length} منتج بخصم`}>
+              <DiscountAdminPanel products={products} onSave={saveProductDiscount} />
+            </AdminSection>
+
             <AdminSection title="إدارة الطلبات" icon="🚚" badge={`${orders.length}`}>
               {orders.map(ord => (
                 <div key={ord._id} className="bg-slate-50 p-2.5 md:p-3.5 rounded-xl md:rounded-2xl flex flex-wrap items-center justify-between gap-2 md:gap-3 border border-slate-200">
@@ -2421,7 +2716,7 @@ function GroceryApp() {
       </main>
 
       {/* ✅ v2.6.0: زر لعبة التوصيل - فوق سلة التسوق */}
-      <button onClick={() => { playSound('click'); setGameModalOpen(true); }}
+      {cloudStatus === 'online' && (<button onClick={() => { playSound('click'); setGameModalOpen(true); }}
         className="fixed bottom-24 right-4 md:bottom-28 md:right-6 z-40 w-14 h-14 md:w-16 md:h-16 rounded-full shadow-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white hover:scale-110 active:scale-95 transition-all border-2 border-white"
         title="لعبة التوصيل">
         <svg viewBox="0 0 64 64" className="w-10 h-10 md:w-12 md:h-12">
@@ -2436,9 +2731,9 @@ function GroceryApp() {
           <rect x="26" y="51" width="4" height="8" fill="#1e3a8a" />
           <rect x="33" y="51" width="4" height="8" fill="#1e3a8a" />
         </svg>
-      </button>
+      </button>)}
 
-      {!cartDrawerOpen && (
+      {cloudStatus === 'online' && !cartDrawerOpen && (
         <button id="floating-cart-btn" onClick={()=>{ playSound('click'); setCartDrawerOpen(true); }}
           className={`floating-cart fixed bottom-4 right-4 md:bottom-6 md:right-6 z-40 w-14 h-14 md:w-16 md:h-16 rounded-full shadow-2xl flex items-center justify-center text-white transition-all ${cartShake ? 'cart-shake' : 'hover:scale-110 active:scale-95'}`}>
           <span className="text-xl md:text-2xl">🛒</span>
@@ -2452,6 +2747,7 @@ function GroceryApp() {
           currentUser={currentChatUser}
           updateStoreDataDoc={updateStoreDataDoc}
           gameScores={gameScores}
+          userAccounts={userAccounts}
         />
       )}
 
@@ -2637,6 +2933,49 @@ function GroceryApp() {
         </div>
       )}
 
+      {premiumModalOpen && currentChatUser && currentChatUser !== 'الدعم' && (() => {
+        const active = isPremiumActive(currentChatUser);
+        const myReq = premiumRequests.find(r => r.name === currentChatUser && r.status === 'pending');
+        const waMsg = `💎 طلب اشتراك بريميوم\n👤 ${currentChatUser}\n💰 ${subPrice.toFixed(2)} ر.س`;
+        return (
+          <div className="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[85] flex items-center justify-center p-3 md:p-4" onClick={()=>setPremiumModalOpen(false)}>
+            <div onClick={e=>e.stopPropagation()} className="bg-white rounded-3xl p-5 md:p-6 max-w-md w-full shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <h3 className="font-black text-base md:text-lg">💎 اشتراك بريميوم</h3>
+                <button onClick={()=>setPremiumModalOpen(false)} className="text-slate-400 text-xl w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-100">✕</button>
+              </div>
+              <div className="bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white rounded-2xl p-4 text-center">
+                <div className="text-3xl font-black">{bestPremiumOffer > 0 && <span className="text-base line-through opacity-70 ml-2">{Number(premiumSettings.price).toFixed(2)}</span>}{subPrice.toFixed(2)} ر.س</div>
+                {bestPremiumOffer > 0 && <div className="text-[11px] font-black mt-1">🎁 خصم حصري {bestPremiumOffer}% للمشتركين</div>}
+                <div className="text-xs opacity-90">شهرياً (يُفعّل لمدة {PREMIUM_DAYS} يوم)</div>
+              </div>
+              <ul className="text-xs md:text-sm font-bold text-slate-700 space-y-1.5">
+                <li>💸 خصم خاص للمشتركين</li>
+                <li>🎁 عروض وخصومات حصرية</li>
+                <li>🎨 لون متجر خاص بك</li>
+                <li>💎 شارة مميزة في الدردشة</li>
+              </ul>
+              {active ? (
+                <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold p-3 rounded-xl text-center">✅ اشتراكك فعّال حتى {new Date(premiumMembers[currentChatUser].expiresAt).toLocaleDateString('ar-SA')}</div>
+              ) : myReq ? (
+                <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold p-3 rounded-xl text-center">⏳ طلبك قيد المراجعة</div>
+              ) : (
+                <>
+                  <a href={`https://wa.me/${MOHAMMED_PHONE}?text=${encodeURIComponent(waMsg)}`} target="_blank" rel="noreferrer" className="block bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold p-2.5 rounded-xl text-center">💬 أرسل إثبات الدفع عبر واتساب</a>
+                  <button onClick={handleRequestPremium} className="btn-brand w-full font-black py-3 rounded-xl text-sm">💎 طلب الاشتراك</button>
+                </>
+              )}
+              {active && premiumOffers.length > 0 && (
+                <div className="space-y-2">
+                  <div className="font-black text-sm">🎁 عروضك الحصرية</div>
+                  {premiumOffers.map(o => (<div key={o.id} className="bg-violet-50 border border-violet-200 rounded-xl p-2.5 text-xs font-bold">{o.title} · خصم {o.percent}%{o.desc ? ` — ${o.desc}` : ''}</div>))}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
       {broadcastPanelOpen && (
         <div className="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[106] flex items-center justify-center p-3 md:p-4" onClick={()=>setBroadcastPanelOpen(false)}>
           <div onClick={e=>e.stopPropagation()} className="bg-white rounded-3xl p-5 md:p-6 max-w-lg w-full shadow-2xl space-y-4 max-h-[85vh] overflow-hidden flex flex-col">
@@ -2702,8 +3041,8 @@ function GroceryApp() {
                 <div className="text-[9px] md:text-[10px] text-slate-500 font-bold">الحساب الحالي</div>
                 <div className="font-black text-slate-900 text-sm md:text-base truncate">{currentChatUser === 'الدعم' ? '👑 الدعم الفني' : currentChatUser}</div>
                 {userAccounts[currentChatUser]?.password && (<div className="text-[9px] md:text-[10px] text-emerald-600 font-bold">🔒 محمي بكلمة مرور</div>)}
-                {currentUser && gameScores[currentUser] > 0 && (
-                  <div className="text-[9px] md:text-[10px] text-amber-600 font-bold mt-0.5">🏆 أفضل نتيجة باللعبة: {gameScores[currentUser]}</div>
+                {currentChatUser && gameScores[currentChatUser] > 0 && (
+                  <div className="text-[9px] md:text-[10px] text-amber-600 font-bold mt-0.5">🏆 أفضل نتيجة باللعبة: {gameScores[currentChatUser]}</div>
                 )}
               </div>
             </div>
@@ -2981,28 +3320,6 @@ function GroceryApp() {
         </div>
       )}
 
-      {soundsModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-3 md:p-4">
-          <div className="bg-white rounded-3xl p-5 md:p-6 max-w-md w-full shadow-2xl space-y-3 md:space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2 md:pb-3"><h3 className="font-black text-base md:text-lg">🎵 إعداد الأصوات</h3><button onClick={()=>setSoundsModal(null)} className="text-slate-400 font-bold">✕</button></div>
-            {[{key:'newOrder',label:'🔔 طلب جديد'},{key:'newMessage',label:'💬 رسالة دردشة'},{key:'debtRequest',label:'💵 طلب تسديد'},{key:'broadcast',label:'📢 إعلان'}].map(field => (
-              <div key={field.key}>
-                <label className="block text-[11px] md:text-xs font-bold mb-1.5 md:mb-2">{field.label}</label>
-                <div className="grid grid-cols-3 gap-1.5 md:gap-2">
-                  {Object.entries(SOUND_PRESETS).map(([k, preset]) => (
-                    <button key={k} type="button" onClick={()=>{ setSoundsModal({ ...soundsModal, [field.key]:k }); playPreset(k, 0.15); }}
-                      className={`p-1.5 md:p-2 rounded-lg md:rounded-xl border-2 text-[9px] md:text-[10px] font-bold ${soundsModal[field.key]===k ? 'btn-brand border-transparent' : 'bg-slate-50 border-slate-200 text-slate-700'}`}>{preset.name}</button>
-                  ))}
-                </div>
-              </div>
-            ))}
-            <div className="flex gap-2 pt-2 border-t border-slate-100">
-              <button onClick={handleSaveSounds} className="btn-brand flex-1 font-extrabold py-2.5 rounded-xl text-xs">حفظ 💾</button>
-              <button onClick={()=>setSoundsModal(null)} className="bg-slate-100 font-bold px-4 py-2.5 rounded-xl text-xs">إلغاء</button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {broadcastModal && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-3 md:p-4">
